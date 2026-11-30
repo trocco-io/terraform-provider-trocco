@@ -1,3 +1,19 @@
+## 0.38.0
+
+BREAKING CHANGES:
+- Removed support for the closed `india` and `korea` TROCCO regions; the provider `region` attribute now accepts only `japan`. Existing configurations using `region = "india"` or `region = "korea"` will fail validation.
+
+FEATURES:
+- `trocco_bigquery_datamart_definition` resource:
+  - Added quality check attributes: `quality_check_enabled`, `quality_check_on_violation`, and the `quality_check_lookback_period_*` attributes
+  - Added `quality_check_failed` and `schema_evolution_detected` to the supported `notify_when` values in `notifications`
+- `trocco_job_definition` resource:
+  - Added `gzip` and `bzip2` to `s3_input_option.decompression_type`. Auto-detection of gzip/bzip2 only runs when data settings are generated in the TROCCO UI, so specify them explicitly for job definitions managed by Terraform.
+
+CHORE:
+- Fixed the resource type name in the `trocco_resource_group` import example
+- Moved development to a private repository; this public repository is now a read-only mirror and remains the release source for the Terraform Registry
+
 ## 0.37.0
 
 FEATURES:
