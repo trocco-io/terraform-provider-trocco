@@ -51,8 +51,10 @@ func NewInputOption(ctx context.Context, inputOption client.InputOption, previou
 	diags.Append(d...)
 
 	var previousPostgreSQLInputOption *inputOptionModel.PostgreSQLInputOption
+	var previousSQLServerInputOption *inputOptionModel.SQLServerInputOption
 	if previous != nil {
 		previousPostgreSQLInputOption = previous.PostgreSQLInputOption
+		previousSQLServerInputOption = previous.SQLServerInputOption
 	}
 
 	return &InputOption{
@@ -64,7 +66,7 @@ func NewInputOption(ctx context.Context, inputOption client.InputOption, previou
 		S3InputOption:                  inputOptionModel.NewS3InputOption(ctx, inputOption.S3InputOption),
 		BigqueryInputOption:            inputOptionModel.NewBigqueryInputOption(ctx, inputOption.BigqueryInputOption),
 		PostgreSQLInputOption:          inputOptionModel.NewPostgreSQLInputOption(ctx, inputOption.PostgreSQLInputOption, previousPostgreSQLInputOption),
-		SQLServerInputOption:           inputOptionModel.NewSQLServerInputOption(ctx, inputOption.SQLServerInputOption),
+		SQLServerInputOption:           inputOptionModel.NewSQLServerInputOption(ctx, inputOption.SQLServerInputOption, previousSQLServerInputOption),
 		GoogleAnalytics4InputOption:    inputOptionModel.NewGoogleAnalytics4InputOption(ctx, inputOption.GoogleAnalytics4InputOption),
 		HttpInputOption:                httpInputOption,
 		KintoneInputOption:             inputOptionModel.NewKintoneInputOption(ctx, inputOption.KintoneInputOption),
