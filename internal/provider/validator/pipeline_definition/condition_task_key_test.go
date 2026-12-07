@@ -117,6 +117,61 @@ func TestConditionTaskKey_ValidateObject(t *testing.T) {
 			expectedMsg:   "task_key is required when variable is 'transfer_record_count'",
 		},
 		{
+			name: "transfer_files without task_key - error",
+			configValue: types.ObjectValueMust(
+				conditionObjectType,
+				map[string]attr.Value{
+					"variable": types.StringValue("transfer_files"),
+					"task_key": types.StringNull(),
+					"operator": types.StringValue("greater"),
+					"value":    types.StringValue("0"),
+				},
+			),
+			expectedError: true,
+			expectedMsg:   "task_key is required when variable is 'transfer_files'",
+		},
+		{
+			name: "transfer_byte without task_key - error",
+			configValue: types.ObjectValueMust(
+				conditionObjectType,
+				map[string]attr.Value{
+					"variable": types.StringValue("transfer_byte"),
+					"task_key": types.StringNull(),
+					"operator": types.StringValue("greater"),
+					"value":    types.StringValue("0"),
+				},
+			),
+			expectedError: true,
+			expectedMsg:   "task_key is required when variable is 'transfer_byte'",
+		},
+		{
+			name: "skipped_files without task_key - error",
+			configValue: types.ObjectValueMust(
+				conditionObjectType,
+				map[string]attr.Value{
+					"variable": types.StringValue("skipped_files"),
+					"task_key": types.StringNull(),
+					"operator": types.StringValue("greater"),
+					"value":    types.StringValue("0"),
+				},
+			),
+			expectedError: true,
+			expectedMsg:   "task_key is required when variable is 'skipped_files'",
+		},
+		{
+			name: "transfer_files with task_key - valid",
+			configValue: types.ObjectValueMust(
+				conditionObjectType,
+				map[string]attr.Value{
+					"variable": types.StringValue("transfer_files"),
+					"task_key": types.StringValue("task1"),
+					"operator": types.StringValue("greater"),
+					"value":    types.StringValue("0"),
+				},
+			),
+			expectedError: false,
+		},
+		{
 			name: "check_result without task_key - error",
 			configValue: types.ObjectValueMust(
 				conditionObjectType,

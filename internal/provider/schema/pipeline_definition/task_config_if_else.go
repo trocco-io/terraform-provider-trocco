@@ -42,7 +42,7 @@ func IfElseTaskConfigSchema() schema.Attribute {
 							},
 							Attributes: map[string]schema.Attribute{
 								"variable": schema.StringAttribute{
-									MarkdownDescription: "The variable to check (e.g., current_time, environment, status, response_status_code, transfer_record_count, check_result)",
+									MarkdownDescription: "The variable to check (e.g., current_time, environment, status, response_status_code, transfer_record_count, transfer_files, transfer_byte, skipped_files, check_result)",
 									Required:            true,
 									Validators: []validator.String{
 										stringvalidator.OneOf(
@@ -51,12 +51,15 @@ func IfElseTaskConfigSchema() schema.Attribute {
 											"status",
 											"response_status_code",
 											"transfer_record_count",
+											"transfer_files",
+											"transfer_byte",
+											"skipped_files",
 											"check_result",
 										),
 									},
 								},
 								"task_key": schema.StringAttribute{
-									MarkdownDescription: "The task key (required for task-scoped variables like status, response_status_code, transfer_record_count, check_result)",
+									MarkdownDescription: "The task key (required for task-scoped variables like status, response_status_code, transfer_record_count, transfer_files, transfer_byte, skipped_files, check_result)",
 									Optional:            true,
 								},
 								"operator": schema.StringAttribute{

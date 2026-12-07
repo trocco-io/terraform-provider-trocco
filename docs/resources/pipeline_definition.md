@@ -1043,11 +1043,11 @@ Required:
 
 - `operator` (String) The operator for comparison
 - `value` (String) The value to compare against
-- `variable` (String) The variable to check (e.g., current_time, environment, status, response_status_code, transfer_record_count, check_result)
+- `variable` (String) The variable to check (e.g., current_time, environment, status, response_status_code, transfer_record_count, transfer_files, transfer_byte, skipped_files, check_result)
 
 Optional:
 
-- `task_key` (String) The task key (required for task-scoped variables like status, response_status_code, transfer_record_count, check_result)
+- `task_key` (String) The task key (required for task-scoped variables like status, response_status_code, transfer_record_count, transfer_files, transfer_byte, skipped_files, check_result)
 
 
 

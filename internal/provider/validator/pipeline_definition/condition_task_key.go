@@ -16,6 +16,9 @@ var taskScopedVariables = []string{
 	"status",
 	"response_status_code",
 	"transfer_record_count",
+	"transfer_files",
+	"transfer_byte",
+	"skipped_files",
 	"check_result",
 }
 
@@ -23,7 +26,7 @@ type ConditionTaskKey struct {
 }
 
 func (v ConditionTaskKey) Description(ctx context.Context) string {
-	return "Ensures task_key is specified when variable is a task-scoped variable (status, response_status_code, transfer_record_count, check_result)."
+	return "Ensures task_key is specified when variable is a task-scoped variable (status, response_status_code, transfer_record_count, transfer_files, transfer_byte, skipped_files, check_result)."
 }
 
 func (v ConditionTaskKey) MarkdownDescription(ctx context.Context) string {

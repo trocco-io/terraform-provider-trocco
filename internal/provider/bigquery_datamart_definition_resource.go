@@ -219,9 +219,9 @@ func (r *bigqueryDatamartDefinitionResource) Schema(ctx context.Context, req res
 						"unit": schema.StringAttribute{
 							Optional: true,
 							Validators: []validator.String{
-								stringvalidator.OneOf("hour", "date", "month"),
+								stringvalidator.OneOf("minute", "hour", "date", "month", "month_start", "month_end", "prev_month_end"),
 							},
-							MarkdownDescription: "Time unit used to calculate diff from context_time. The following units are supported: `hour`, `date`, `month`. Required in `timestamp` and `timestamp_runtime` types",
+							MarkdownDescription: "Time unit used to calculate diff from context_time. The following units are supported: `minute`, `hour`, `date`, `month`, `month_start`, `month_end`, `prev_month_end`. Required in `timestamp` and `timestamp_runtime` types",
 						},
 						"direction": schema.StringAttribute{
 							Optional: true,

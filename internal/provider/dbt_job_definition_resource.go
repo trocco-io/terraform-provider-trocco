@@ -266,7 +266,7 @@ func (r *dbtJobDefinitionResource) Schema(ctx context.Context, req resource.Sche
 						"unit": schema.StringAttribute{
 							Optional: true,
 							Validators: []validator.String{
-								stringvalidator.OneOf("hour", "date", "month"),
+								stringvalidator.OneOf("minute", "hour", "date", "month", "month_start", "month_end", "prev_month_end"),
 							},
 							MarkdownDescription: "Time unit. Required when `type` is timestamp/timestamp_runtime.",
 						},
