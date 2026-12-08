@@ -6,10 +6,18 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    # Paused after the HashiCorp release key compromise (HCSEC-2026-64).
+    # Remove once HashiCorp announces that the release signing keys have been rotated.
+    ignore:
+      - dependency-name: "github.com/hashicorp/*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "daily"
     # TODO: Dependabot only updates hashicorp GHAs in the template repository, the following lines can be removed for consumers of this template
     allow:
+      - dependency-name: "hashicorp/*"
+    # Paused after the HashiCorp release key compromise (HCSEC-2026-64).
+    # Remove once HashiCorp announces that the release signing keys have been rotated.
+    ignore:
       - dependency-name: "hashicorp/*"

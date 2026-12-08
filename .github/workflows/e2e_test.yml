@@ -28,6 +28,10 @@ jobs:
           go-version-file: "go.mod"
           cache: false
       - uses: hashicorp/setup-terraform@5e8dbf3c6d9deaf4193ca7a8fb23f2ac83bb6c85 # v4.0.0
+        with:
+          # Pinned to a release published before the HashiCorp release key compromise (HCSEC-2026-64).
+          # Do not bump until HashiCorp announces that the release signing keys have been rotated.
+          terraform_version: "1.17.3"
       - run: go mod download
       - run: |
           make testacc
