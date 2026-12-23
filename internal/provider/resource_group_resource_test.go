@@ -32,7 +32,7 @@ func TestAccResourceGroupResource(t *testing.T) {
 			},
 			// Update testing
 			{
-				Config: providerConfig + `
+				Config: providerConfig + ReplaceTestResourceIDs(`
 				        resource "trocco_team" "team1" {
 					  name = "test1"
 					  members = [
@@ -52,7 +52,7 @@ func TestAccResourceGroupResource(t *testing.T) {
 						}
 					  ]
 					}
-				`,
+				`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("trocco_resource_group.test", "name", "updated"),
 					resource.TestCheckResourceAttr("trocco_resource_group.test", "description", "updated"),
@@ -91,7 +91,7 @@ func TestAccResourceGroupDuplicateRoles(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: providerConfig + `
+				Config: providerConfig + ReplaceTestResourceIDs(`
 				        resource "trocco_team" "team1" {
 					  name = "test"
 					  description = "test"
@@ -110,7 +110,7 @@ func TestAccResourceGroupDuplicateRoles(t *testing.T) {
 					    { team_id = trocco_team.team1.id, role = "operator" },
 					  ]
 					}
-				`,
+				`),
 				ExpectError: regexp.MustCompile(`Team ID "\d+" is duplicated in the list\.`),
 			},
 		},

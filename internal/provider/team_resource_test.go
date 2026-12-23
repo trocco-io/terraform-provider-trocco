@@ -75,7 +75,7 @@ func TestAccTeamWithUnknownValues(t *testing.T) {
 		Steps: []resource.TestStep{
 			// Test with unknown values from another resource (simulating plan phase)
 			{
-				Config: providerConfig + `
+				Config: providerConfig + ReplaceTestResourceIDs(`
 					# Create a team that will be referenced
 					resource "trocco_team" "source" {
 					  name = "source-team"
@@ -99,7 +99,7 @@ func TestAccTeamWithUnknownValues(t *testing.T) {
 						}
 					  ]
 					}
-				`,
+				`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("trocco_team.test", "name", "source-team"),
 					resource.TestCheckResourceAttr("trocco_team.test", "description", "test team with unknown values"),
@@ -117,7 +117,7 @@ func TestAccTeamValidationErrors(t *testing.T) {
 		Steps: []resource.TestStep{
 			// Test validation error with multiple team_members but no team_admin
 			{
-				Config: providerConfig + `
+				Config: providerConfig + ReplaceTestResourceIDs(`
 					resource "trocco_team" "test" {
 					  name = "test-no-admin"
 					  description = "team without admin"
@@ -136,12 +136,12 @@ func TestAccTeamValidationErrors(t *testing.T) {
 						}
 					  ]
 					}
-				`,
+				`),
 				ExpectError: regexp.MustCompile(`Missing Team Admin`),
 			},
 			// Test validation error with single team_member
 			{
-				Config: providerConfig + `
+				Config: providerConfig + ReplaceTestResourceIDs(`
 					resource "trocco_team" "test" {
 					  name = "test-single-member"
 					  description = "team with single non-admin member"
@@ -152,12 +152,12 @@ func TestAccTeamValidationErrors(t *testing.T) {
 						}
 					  ]
 					}
-				`,
+				`),
 				ExpectError: regexp.MustCompile(`Missing Team Admin`),
 			},
 			// Test validation passes when team_admin is added
 			{
-				Config: providerConfig + `
+				Config: providerConfig + ReplaceTestResourceIDs(`
 					resource "trocco_team" "test" {
 					  name = "test-with-admin"
 					  description = "team with admin and members"
@@ -172,7 +172,7 @@ func TestAccTeamValidationErrors(t *testing.T) {
 						}
 					  ]
 					}
-				`,
+				`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("trocco_team.test", "name", "test-with-admin"),
 					resource.TestCheckResourceAttr("trocco_team.test", "members.#", "2"),
