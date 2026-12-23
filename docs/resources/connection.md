@@ -404,8 +404,8 @@ resource "trocco_connection" "custom_connector_oauth2" {
 - `api_key` (String, Sensitive) API Key
 - `api_max_call_count` (Number) Marketo: API call limit. Default is 1000.
 - `application_name` (String) GCS: Application name.
-- `auth_end_point` (String) Salesforce: Authentication endpoint.
-- `auth_method` (String) Snowflake: The authentication method for the Snowflake user. It must be one of `key_pair` or `user_password`. MongoDB: The authentication method. It must be one of `auto`, `mongodb-cr`, or `scram-sha-1`.
+- `auth_end_point` (String) Salesforce: Authentication endpoint. It is required when `auth_method` is `user_password`, and is not accepted for `oauth` or `oauth_eca`, for which the API reports it as null.
+- `auth_method` (String) Snowflake: The authentication method for the Snowflake user. It must be one of `key_pair` or `user_password`. MongoDB: The authentication method. It must be one of `auto`, `mongodb-cr`, or `scram-sha-1`. Salesforce: The authentication method. It must be one of `user_password`, `oauth` or `oauth_eca`. A connection authenticating with `oauth` or `oauth_eca` can only be created on the TROCCO screen, and is brought under Terraform with import.
 - `auth_source` (String) MongoDB: Authentication database name.
 - `auth_type` (String) Databricks: The Auth Type for the Databricks connection. It must be one of `pat` or `oauth-m2m`. Custom Connector: read-only, reflects the auth type (`api_key` or `oauth2`) of the referenced custom connector definition.
 - `aws_access_key_id` (String) Redshift: AWS access key ID.

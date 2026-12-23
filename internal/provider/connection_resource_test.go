@@ -87,6 +87,18 @@ func TestAccConnectionResource(t *testing.T) {
 		testAccConnectionResourceOracleDriverRequired(t)
 	})
 	// END [GENERATOR:CONNECTION_RESOURCE_TEST]
+	t.Run("salesforce_oauth_cannot_be_created", func(t *testing.T) {
+		testAccConnectionResourceSalesforceOAuthCannotBeCreated(t)
+	})
+	t.Run("salesforce_oauth_refuses_auth_end_point", func(t *testing.T) {
+		testAccConnectionResourceSalesforceOAuthRefusesAuthEndPoint(t)
+	})
+	t.Run("salesforce_user_password_requires_password", func(t *testing.T) {
+		testAccConnectionResourceSalesforceUserPasswordRequiresPassword(t)
+	})
+	t.Run("salesforce_invalid_auth_method", func(t *testing.T) {
+		testAccConnectionResourceSalesforceInvalidAuthMethod(t)
+	})
 	t.Run("custom_connector", func(t *testing.T) {
 		testAccConnectionResourceCustomConnector(t)
 	})
@@ -1014,6 +1026,68 @@ func testAccConnectionResourceCustomConnectorOAuth2(t *testing.T) {
 					// as unknown and re-derived; the server keeps it false.
 					resource.TestCheckResourceAttr(resourceName, "authorized", "false"),
 				),
+			},
+		},
+	})
+}
+
+// An OAuth connection is set up on the screen and brought under Terraform with
+// import. The API creates every Salesforce connection with user_password, so a
+// create asking for OAuth is refused while planning rather than failing on
+// apply. The configuration carries no user name, password or security token:
+// those are only asked for when the connection authenticates with a password.
+func testAccConnectionResourceSalesforceOAuthCannotBeCreated(t *testing.T) {
+	t.Helper()
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      providerConfig + LoadTextFile("testdata/connection/salesforce_oauth.tf"),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`(?s)can only be created on`),
+			},
+		},
+	})
+}
+
+// The API reports auth_end_point as null for a connection that authenticates
+// with OAuth, so a value set in the configuration would keep the plan from
+// settling.
+func testAccConnectionResourceSalesforceOAuthRefusesAuthEndPoint(t *testing.T) {
+	t.Helper()
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      providerConfig + LoadTextFile("testdata/connection/salesforce_oauth_with_auth_end_point.tf"),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`(?s)auth_end_point is not accepted`),
+			},
+		},
+	})
+}
+
+func testAccConnectionResourceSalesforceUserPasswordRequiresPassword(t *testing.T) {
+	t.Helper()
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      providerConfig + LoadTextFile("testdata/connection/salesforce_user_password_missing_password.tf"),
+				ExpectError: regexp.MustCompile(`(?s)password.*required`),
+			},
+		},
+	})
+}
+
+func testAccConnectionResourceSalesforceInvalidAuthMethod(t *testing.T) {
+	t.Helper()
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      providerConfig + LoadTextFile("testdata/connection/salesforce_invalid_auth_method.tf"),
+				ExpectError: regexp.MustCompile(`(?s)Attribute auth_method value must be one of`),
 			},
 		},
 	})

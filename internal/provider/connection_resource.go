@@ -676,10 +676,10 @@ func (r *connectionResource) Schema(
 				},
 			},
 			"auth_method": schema.StringAttribute{
-				MarkdownDescription: "Snowflake: The authentication method for the Snowflake user. It must be one of `key_pair` or `user_password`. MongoDB: The authentication method. It must be one of `auto`, `mongodb-cr`, or `scram-sha-1`.",
+				MarkdownDescription: "Snowflake: The authentication method for the Snowflake user. It must be one of `key_pair` or `user_password`. MongoDB: The authentication method. It must be one of `auto`, `mongodb-cr`, or `scram-sha-1`. Salesforce: The authentication method. It must be one of `user_password`, `oauth` or `oauth_eca`. A connection authenticating with `oauth` or `oauth_eca` can only be created on the TROCCO screen, and is brought under Terraform with import.",
 				Optional:            true,
 				Validators: []validator.String{
-					stringvalidator.OneOf("key_pair", "user_password", "auto", "mongodb-cr", "scram-sha-1"),
+					stringvalidator.OneOf("key_pair", "user_password", "auto", "mongodb-cr", "scram-sha-1", "oauth", "oauth_eca"),
 				},
 			},
 			"password": schema.StringAttribute{
@@ -832,7 +832,7 @@ func (r *connectionResource) Schema(
 				},
 			},
 			"auth_end_point": schema.StringAttribute{
-				MarkdownDescription: "Salesforce: Authentication endpoint.",
+				MarkdownDescription: "Salesforce: Authentication endpoint. It is required when `auth_method` is `user_password`, and is not accepted for `oauth` or `oauth_eca`, for which the API reports it as null.",
 				Optional:            true,
 				Validators: []validator.String{
 					stringvalidator.UTF8LengthAtLeast(1),
@@ -1755,6 +1755,37 @@ func (r *connectionResource) ImportState(
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), connectionID)...)
 }
 
+func (r *connectionResource) ModifyPlan(
+	ctx context.Context,
+	req resource.ModifyPlanRequest,
+	resp *resource.ModifyPlanResponse,
+) {
+	// A destroy has no plan to look at, and only a create has no prior state.
+	if req.Plan.Raw.IsNull() || !req.State.Raw.IsNull() {
+		return
+	}
+
+	plan := &connectionResourceModel{}
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if plan.ConnectionType.ValueString() != "salesforce" {
+		return
+	}
+
+	switch plan.AuthMethod.ValueString() {
+	case "oauth", "oauth_eca":
+		// The API creates every Salesforce connection with user_password, so a
+		// create asking for OAuth plans cleanly and then fails on apply.
+		resp.Diagnostics.AddError(
+			"auth_method",
+			"A Salesforce connection that authenticates with OAuth can only be created on the TROCCO screen. Create it there, then bring it under Terraform with terraform import.",
+		)
+	}
+}
+
 func (r *connectionResource) ValidateConfig(
 	ctx context.Context,
 	req resource.ValidateConfigRequest,
@@ -1799,16 +1830,32 @@ func (r *connectionResource) ValidateConfig(
 		}
 	case "salesforce":
 		validateRequiredString(plan.AuthMethod, "auth_method", "Salesforce", resp)
-		if plan.AuthMethod.ValueString() != "user_password" {
+		switch plan.AuthMethod.ValueString() {
+		case "user_password":
+			validateRequiredString(plan.UserName, "user_name", "Salesforce", resp)
+			validateRequiredString(plan.Password, "password", "Salesforce", resp)
+			validateRequiredString(plan.SecurityToken, "security_token", "Salesforce", resp)
+			validateRequiredString(plan.AuthEndPoint, "auth_end_point", "Salesforce", resp)
+		case "oauth", "oauth_eca":
+			// The credential behind these is set up on the TROCCO screen and is
+			// not part of the configuration, so there is nothing here to ask
+			// for. The API reports auth_end_point as null for such a
+			// connection, so a value set here would never come back and the
+			// plan would never settle.
+			if !plan.AuthEndPoint.IsNull() && !plan.AuthEndPoint.IsUnknown() {
+				resp.Diagnostics.AddError(
+					"auth_end_point",
+					"auth_end_point is not accepted for a Salesforce connection that authenticates with OAuth, because the API reports it as null for such a connection.",
+				)
+			}
+		case "":
+			// Already reported as missing above.
+		default:
 			resp.Diagnostics.AddError(
 				"auth_method",
-				"auth_method must be 'user_password' for Salesforce connection.",
+				"auth_method must be 'user_password', 'oauth' or 'oauth_eca' for Salesforce connection.",
 			)
 		}
-		validateRequiredString(plan.UserName, "user_name", "Salesforce", resp)
-		validateRequiredString(plan.Password, "password", "Salesforce", resp)
-		validateRequiredString(plan.SecurityToken, "security_token", "Salesforce", resp)
-		validateRequiredString(plan.AuthEndPoint, "auth_end_point", "Salesforce", resp)
 	case "s3":
 		validateRequiredString(plan.AWSAuthType, "aws_auth_type", "S3", resp)
 		if plan.AWSAssumeRole != nil && plan.AWSIAMUser != nil {
