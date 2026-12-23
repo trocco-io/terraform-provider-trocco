@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"terraform-provider-trocco/internal/client"
@@ -1413,6 +1414,84 @@ func (r *connectionResource) Create(
 	resp.Diagnostics.Append(resp.State.Set(ctx, newState)...)
 }
 
+// workloadIdentityFederationConfigState returns the configuration the API
+// holds. The API returns it as an object while the attribute is a JSON string,
+// so the one already in the state is kept when it means the same thing. That
+// way the formatting a user wrote is not rewritten on every read.
+func workloadIdentityFederationConfigState(apiConfig interface{}, stateConfig types.String) types.String {
+	if apiConfig == nil {
+		return types.StringNull()
+	}
+
+	encoded, err := json.Marshal(apiConfig)
+	if err != nil {
+		return stateConfig
+	}
+
+	if !stateConfig.IsNull() && !stateConfig.IsUnknown() && sameJSON(stateConfig.ValueString(), string(encoded)) {
+		return stateConfig
+	}
+	return types.StringValue(string(encoded))
+}
+
+// sameJSON reports whether two JSON documents mean the same thing, ignoring
+// how they are written.
+func sameJSON(left, right string) bool {
+	var leftValue, rightValue interface{}
+	if json.Unmarshal([]byte(left), &leftValue) != nil || json.Unmarshal([]byte(right), &rightValue) != nil {
+		return false
+	}
+	return reflect.DeepEqual(leftValue, rightValue)
+}
+
+// isWorkloadIdentityFederationState returns the flag to store. The API reports
+// it for every BigQuery connection, so taking the response as-is would turn an
+// omitted attribute into false and leave a diff behind on every plan. It is
+// therefore taken from the response only when the connection does use Workload
+// Identity Federation, or when the attribute was set in the first place.
+func isWorkloadIdentityFederationState(apiValue *bool, stateValue types.Bool) types.Bool {
+	if apiValue != nil && *apiValue {
+		return types.BoolValue(true)
+	}
+	if stateValue.IsNull() || stateValue.IsUnknown() {
+		return stateValue
+	}
+	return types.BoolPointerValue(apiValue)
+}
+
+// connectionTypesReportingGateway are the connection types whose API reports the
+// gateway host, port and user name. The rest report gateway_enabled alone.
+var connectionTypesReportingGateway = map[string]struct{}{
+	"mongodb":  {},
+	"oracle":   {},
+	"redshift": {},
+}
+
+// gatewayState returns the gateway settings to store. Where the API reports the
+// host, port and user name, they are taken from the response so that an import
+// fills them in instead of leaving them empty. The password, key and passphrase
+// are never reported, so the ones already in the state are kept.
+func gatewayState(connectionType string, conn *client.Connection, stateGateway *connection.Gateway) *connection.Gateway {
+	if _, ok := connectionTypesReportingGateway[connectionType]; !ok {
+		return stateGateway
+	}
+	if conn.GatewayEnabled == nil || !*conn.GatewayEnabled {
+		return nil
+	}
+
+	gateway := &connection.Gateway{
+		Host:     types.StringPointerValue(conn.GatewayHost),
+		Port:     types.Int64PointerValue(conn.GatewayPort),
+		UserName: types.StringPointerValue(conn.GatewayUserName),
+	}
+	if stateGateway != nil {
+		gateway.Password = stateGateway.Password
+		gateway.Key = stateGateway.Key
+		gateway.KeyPassphrase = stateGateway.KeyPassphrase
+	}
+	return gateway
+}
+
 func (m *connectionResourceModel) NewGateway() *connection.Gateway {
 	if m.Gateway == nil {
 		return nil
@@ -1604,8 +1683,8 @@ func (r *connectionResource) Read(
 		// BigQuery Fields
 		ProjectID:                        types.StringPointerValue(conn.ProjectID),
 		ServiceAccountJSONKey:            state.ServiceAccountJSONKey,
-		IsWorkloadIdentityFederation:     state.IsWorkloadIdentityFederation,
-		WorkloadIdentityFederationConfig: state.WorkloadIdentityFederationConfig,
+		IsWorkloadIdentityFederation:     isWorkloadIdentityFederationState(conn.IsWorkloadIdentityFederation, state.IsWorkloadIdentityFederation),
+		WorkloadIdentityFederationConfig: workloadIdentityFederationConfigState(conn.WorkloadIdentityFederationConfig, state.WorkloadIdentityFederationConfig),
 
 		// Snowflake Fields
 		Host:       types.StringPointerValue(conn.Host),
@@ -1616,20 +1695,22 @@ func (r *connectionResource) Read(
 		PrivateKey: state.PrivateKey,
 
 		// GCS Fields
-		ApplicationName:     types.StringPointerValue(conn.ApplicationName),
+		ApplicationName: types.StringPointerValue(conn.ApplicationName),
+		// The API does not return this value, so the one in the state is kept.
 		ServiceAccountEmail: state.ServiceAccountEmail,
 
 		// MySQL Fields
-		Port:    types.Int64PointerValue(conn.Port),
-		SSL:     state.SSL,
-		Gateway: state.Gateway,
+		Port: types.Int64PointerValue(conn.Port),
+		SSL:  state.SSL,
+		Gateway: gatewayState(state.ConnectionType.ValueString(), conn, state.Gateway),
 
 		// Salesforce Fields
 		SecurityToken: state.SecurityToken,
 		AuthEndPoint:  types.StringPointerValue(conn.AuthEndPoint),
 
 		// S3 Fields
-		AWSAuthType:   types.StringPointerValue(conn.AWSAuthType),
+		AWSAuthType: types.StringPointerValue(conn.AWSAuthType),
+		// The API does not return the access key, so the one in the state is kept.
 		AWSIAMUser:    state.AWSIAMUser,
 		AWSAssumeRole: connection.NewAWSAssumeRole(conn),
 

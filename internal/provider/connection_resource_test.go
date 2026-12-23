@@ -763,18 +763,11 @@ func testAccConnectionResourceOracleGateway(t *testing.T) {
 				ResourceName:      resourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
-				// gateway is not restored on import: Read() falls back to state.Gateway
-				// wholesale, so immediately after import (no prior state) the entire
-				// gateway block is lost, not just its secret fields. This is a known,
-				// pre-existing limitation shared by every connector that uses gateway
-				// (not specific to Oracle), so only the gateway attributes are ignored
-				// here; all other fields are still verified to round-trip correctly.
+				// The API reports the gateway host, port and user name for Oracle, so
+				// those are restored on import and verified here. It never reports the
+				// password, key or passphrase, so only those cannot round-trip.
 				ImportStateVerifyIgnore: []string{
 					"password",
-					"gateway",
-					"gateway.host",
-					"gateway.port",
-					"gateway.user_name",
 					"gateway.password",
 					"gateway.key",
 					"gateway.key_passphrase",
