@@ -3,6 +3,13 @@
 FEATURES:
 - `trocco_job_definition` resource:
   - Added `source_time_zone` to `postgresql_input_option` and `sqlserver_input_option`. It sets the time zone (IANA format, e.g. `Asia/Tokyo`) used to interpret date-time columns without time zone information (PostgreSQL `timestamp`, SQL Server `datetime` and `datetime2`). It is not applied to `date` or `time` columns.
+- `trocco_job_definition`, `trocco_bigquery_datamart_definition`, `trocco_snowflake_datamart_definition`, and `trocco_dbt_job_definition` resources:
+  - Added `minute`, `month_start`, `month_end`, and `prev_month_end` to the supported `unit` values in `custom_variable_settings`
+- `trocco_connection` resource:
+  - Added `snowflake_jdbc_3_24_2` and `snowflake_jdbc_4_4_1` to the supported `driver` values for `snowflake` connection type
+  - Added `postgresql_42_7_4` to the supported `driver` values for `postgresql` connection type
+- `trocco_pipeline_definition` resource:
+  - Added `transfer_files`, `transfer_byte`, and `skipped_files` to the supported `variable` values in if/else task conditions. `task_key` is required when using them.
 
 DEPRECATIONS:
 - `trocco_job_definition` resource:
