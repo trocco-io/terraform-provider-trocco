@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
@@ -289,6 +290,84 @@ func TestAccJobDefinitionResourceOracleToBigQuery(t *testing.T) {
 					jobDefinitionId := s.RootModule().Resources[resourceName].Primary.ID
 					return jobDefinitionId, nil
 				},
+			},
+		},
+	})
+}
+
+// Changing a value and then putting it back must leave the resource exactly as it
+// started. A field that the update path forgets to send would keep its changed
+// value here, while the configuration says otherwise.
+func TestAccJobDefinitionResourceOracleRevertToOriginal(t *testing.T) {
+	resourceName := "trocco_job_definition.oracle_to_bigquery"
+	original := providerConfig + LoadTextFile("testdata/fixtures/bigquery_connection.tf") + LoadTextFile("testdata/job_definition/oracle_to_bigquery/create.tf")
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: original,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "name", "Oracle to BigQuery Test"),
+					resource.TestCheckResourceAttr(resourceName, "retry_limit", "3"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.database", "test_database"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.source_time_zone", "Asia/Tokyo"),
+				),
+			},
+			{
+				Config: providerConfig + LoadTextFile("testdata/fixtures/bigquery_connection.tf") + LoadTextFile("testdata/job_definition/oracle_to_bigquery/update.tf"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "name", "Oracle to BigQuery Test (Updated)"),
+					resource.TestCheckResourceAttr(resourceName, "retry_limit", "5"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.database", "test_database_updated"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.source_time_zone", "UTC"),
+				),
+			},
+			{
+				// Back to the original configuration. Every value changed above has to
+				// come back, and the plan that follows has to be empty.
+				Config: original,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "name", "Oracle to BigQuery Test"),
+					resource.TestCheckResourceAttr(resourceName, "retry_limit", "3"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.database", "test_database"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.source_time_zone", "Asia/Tokyo"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.#", "4"),
+				),
+			},
+		},
+	})
+}
+
+// input_option_columns is a list, so the order a user writes is part of the
+// configuration. Reordering it has to produce an update and the new order has to
+// survive the apply, rather than being silently sorted back.
+func TestAccJobDefinitionResourceOracleColumnOrder(t *testing.T) {
+	resourceName := "trocco_job_definition.oracle_to_bigquery"
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: providerConfig + LoadTextFile("testdata/fixtures/bigquery_connection.tf") + LoadTextFile("testdata/job_definition/oracle_to_bigquery/create.tf"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.0.name", "id"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.1.name", "name"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.2.name", "email"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.3.name", "created_at"),
+				),
+			},
+			{
+				Config: providerConfig + LoadTextFile("testdata/fixtures/bigquery_connection.tf") + LoadTextFile("testdata/job_definition/oracle_to_bigquery/reorder_columns.tf"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.0.name", "name"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.1.name", "id"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.2.name", "created_at"),
+					resource.TestCheckResourceAttr(resourceName, "input_option.oracle_input_option.input_option_columns.3.name", "email"),
+				),
 			},
 		},
 	})
