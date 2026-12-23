@@ -177,3 +177,55 @@ func TestDoWithErrorJSONOutput(t *testing.T) {
 		t.Errorf("Expected error to be You are not authorized, got %s", err)
 	}
 }
+
+// An error response does not always carry a message the provider knows about.
+// Returning no error in that case makes a failed request look like it went
+// through, so the body is used as the message instead.
+func TestDoWithErrorUnknownJSONOutput(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		_, err := w.Write([]byte(`{"detail":"something went wrong"}`))
+		if err != nil {
+			t.Errorf("Expected no error, got %s", err)
+		}
+	}))
+	defer server.Close()
+	client := NewDevTroccoClient("1234567890", server.URL)
+	type TestBody struct {
+		Name string `json:"name"`
+	}
+	output := TestBody{}
+	err := client.do("POST", "/api", nil, &output)
+	if err == nil {
+		t.Fatal("Expected an error, got none")
+	}
+	if err.Error() != `500 Internal Server Error: {"detail":"something went wrong"}` {
+		t.Errorf("Expected the body to be reported, got %s", err)
+	}
+}
+
+// The body is not always JSON either. A proxy or a load balancer in front of
+// the API may answer with HTML or plain text.
+func TestDoWithErrorPlainTextOutput(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, err := w.Write([]byte("Bad Gateway"))
+		if err != nil {
+			t.Errorf("Expected no error, got %s", err)
+		}
+	}))
+	defer server.Close()
+	client := NewDevTroccoClient("1234567890", server.URL)
+	type TestBody struct {
+		Name string `json:"name"`
+	}
+	output := TestBody{}
+	err := client.do("POST", "/api", nil, &output)
+	if err == nil {
+		t.Fatal("Expected an error, got none")
+	}
+	if err.Error() != "502 Bad Gateway: Bad Gateway" {
+		t.Errorf("Expected the body to be reported, got %s", err)
+	}
+}

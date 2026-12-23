@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"strings"
 	version "terraform-provider-trocco/version"
 )
 
@@ -66,6 +68,28 @@ type ErrorOutput struct {
 	Message string `json:"message"`
 }
 
+// errorMessage picks the message out of an error response. When there is no
+// message to pick, the body is returned as it is, and the status when the body
+// is empty as well, so that a response the provider does not know about still
+// reaches the user instead of being dropped.
+func errorMessage(body []byte, status string) string {
+	var errorOutput ErrorOutput
+	if err := json.Unmarshal(body, &errorOutput); err == nil {
+		if errorOutput.Error != "" {
+			return errorOutput.Error
+		}
+		if errorOutput.Message != "" {
+			return errorOutput.Message
+		}
+	}
+
+	message := strings.TrimSpace(string(body))
+	if message == "" {
+		return status
+	}
+	return fmt.Sprintf("%s: %s", status, message)
+}
+
 func (client *TroccoClient) do(
 	method, path string, input interface{}, output interface{},
 ) error {
@@ -97,22 +121,11 @@ func (client *TroccoClient) do(
 		}
 	}()
 	if resp.StatusCode >= 400 {
-		var errorOutput ErrorOutput
 		respBody, err := io.ReadAll(resp.Body)
 		if err != nil {
 			return err
 		}
-		err = json.Unmarshal(respBody, &errorOutput)
-		if err != nil {
-			return fmt.Errorf("%s", resp.Status)
-		}
-
-		if errorOutput.Error != "" {
-			return fmt.Errorf("%s", errorOutput.Error)
-		}
-		if errorOutput.Message != "" {
-			return fmt.Errorf("%s", errorOutput.Message)
-		}
+		return errors.New(errorMessage(respBody, resp.Status))
 	}
 	if output == nil {
 		return nil
