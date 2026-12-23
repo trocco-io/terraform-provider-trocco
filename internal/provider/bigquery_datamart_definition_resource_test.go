@@ -327,3 +327,52 @@ func TestAccDatamartDefinitionResourceForBigqueryTruncateWriteDisposition(t *tes
 		},
 	})
 }
+
+func TestAccDatamartDefinitionResourceForBigqueryLocation(t *testing.T) {
+	resourceName := "trocco_bigquery_datamart_definition.test_location"
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			// location is not available in insert query mode. The API drops it on save, which makes
+			// apply fail with an inconsistent result instead of a readable error.
+			{
+				Config:      providerConfig + LoadTextFile("testdata/bigquery_datamart_definition/location/insert_query_mode_invalid.tf"),
+				ExpectError: regexp.MustCompile("location is only available in query query mode"),
+			},
+			{
+				Config:      providerConfig + LoadTextFile("testdata/bigquery_datamart_definition/location/query_query_mode.tf"),
+				ExpectError: nil,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "name", "test_location"),
+					resource.TestCheckResourceAttr(resourceName, "query_mode", "query"),
+					resource.TestCheckResourceAttr(resourceName, "location", "asia-northeast1"),
+				),
+			},
+		},
+	})
+}
+
+// The API drops the attributes that belong to insert mode when the query mode is
+// query, so setting one has to be refused at plan time rather than ending the
+// apply with an inconsistent result.
+func TestAccDatamartDefinitionResourceForBigqueryQueryModeInsertOnlyAttributes(t *testing.T) {
+	config := providerConfig + LoadTextFile("testdata/bigquery_datamart_definition/query_mode/insert_only_attributes.tf")
+	for _, attribute := range []string{
+		"destination_dataset",
+		"destination_table",
+		"write_disposition",
+		"clustering_fields",
+	} {
+		t.Run(attribute, func(t *testing.T) {
+			resource.ParallelTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps: []resource.TestStep{
+					{
+						Config:      config,
+						ExpectError: regexp.MustCompile(attribute + ` is only available in insert query mode`),
+					},
+				},
+			})
+		})
+	}
+}

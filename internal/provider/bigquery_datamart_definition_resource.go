@@ -1315,19 +1315,31 @@ func (r bigqueryDatamartDefinitionResource) ValidateConfig(ctx context.Context, 
 	}
 
 	if data.QueryMode.ValueString() == "query" {
-		if !data.TableDescription.IsNull() {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("table_description"),
-				"Invalid Table Description",
-				"table_description is only available in insert query mode",
-			)
+		// The API drops each of these when the query mode is query, so a
+		// configuration that sets one ends the apply with an inconsistent result
+		// rather than anything that says why.
+		insertOnly := []struct {
+			name  string
+			isSet bool
+		}{
+			{"destination_dataset", !data.DestinationDataset.IsNull()},
+			{"destination_table", !data.DestinationTable.IsNull()},
+			{"write_disposition", !data.WriteDisposition.IsNull()},
+			{"partitioning", !data.Partitioning.IsNull()},
+			{"partitioning_time", !data.PartitioningTime.IsNull()},
+			{"partitioning_field", !data.PartitioningField.IsNull()},
+			{"clustering_fields", !data.ClusteringFields.IsNull()},
+			{"table_description", !data.TableDescription.IsNull()},
+			{"column_descriptions", !data.ColumnDescriptions.IsNull()},
 		}
-		if !data.ColumnDescriptions.IsNull() {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("column_descriptions"),
-				"Invalid Column Descriptions",
-				"column_descriptions is only available in insert query mode",
-			)
+		for _, attribute := range insertOnly {
+			if attribute.isSet {
+				resp.Diagnostics.AddAttributeError(
+					path.Root(attribute.name),
+					"Invalid Attribute",
+					attribute.name+" is only available in insert query mode",
+				)
+			}
 		}
 	}
 
@@ -1368,6 +1380,13 @@ func (r bigqueryDatamartDefinitionResource) ValidateConfig(ctx context.Context, 
 					"partitioning_field is required when partitioning is time_unit_column",
 				)
 			}
+		}
+		if !data.Location.IsNull() {
+			resp.Diagnostics.AddAttributeError(
+				path.Root("location"),
+				"Invalid Location",
+				"location is only available in query query mode",
+			)
 		}
 	}
 
