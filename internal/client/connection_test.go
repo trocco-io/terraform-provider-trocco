@@ -86,6 +86,53 @@ func TestGetConnection(t *testing.T) {
 	assert.Equal(t, int64(42), *out.ResourceGroupID)
 }
 
+func TestGetConnectionCreatedAtAndCreatedBy(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, err := w.Write([]byte(`{
+			"id": 8,
+			"name": "Foo",
+			"created_at": "2026-12-08T12:23:23.000+09:00",
+			"created_by": {"id": 1, "email": "user@example.com"}
+		}`))
+		if err != nil {
+			panic(err)
+		}
+	}))
+	defer s.Close()
+
+	c := NewDevTroccoClient("1234567890", s.URL)
+
+	out, err := c.GetConnection("bigquery", 8)
+
+	require.NoError(t, err)
+
+	assert.Equal(t, "2026-12-08T12:23:23.000+09:00", *out.CreatedAt)
+	require.NotNil(t, out.CreatedBy)
+	assert.Equal(t, int64(1), out.CreatedBy.ID)
+	assert.Equal(t, "user@example.com", out.CreatedBy.Email)
+}
+
+func TestGetConnectionWithoutCreatedBy(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, err := w.Write([]byte(`{"id": 8, "name": "Foo", "created_by": null}`))
+		if err != nil {
+			panic(err)
+		}
+	}))
+	defer s.Close()
+
+	c := NewDevTroccoClient("1234567890", s.URL)
+
+	out, err := c.GetConnection("bigquery", 8)
+
+	require.NoError(t, err)
+
+	assert.Nil(t, out.CreatedAt)
+	assert.Nil(t, out.CreatedBy)
+}
+
 func TestCreateConnection(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPost, r.Method)

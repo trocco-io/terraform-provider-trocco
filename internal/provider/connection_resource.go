@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -40,6 +41,8 @@ type connectionResourceModel struct {
 	Name            types.String `tfsdk:"name"`
 	Description     types.String `tfsdk:"description"`
 	ResourceGroupID types.Int64  `tfsdk:"resource_group_id"`
+	CreatedAt       types.String `tfsdk:"created_at"`
+	CreatedBy       types.Object `tfsdk:"created_by"`
 
 	// BigQuery Fields
 	ProjectID                        types.String `tfsdk:"project_id"`
@@ -140,6 +143,24 @@ type connectionResourceModel struct {
 	Authorized        types.Bool  `tfsdk:"authorized"`
 }
 
+// created_by is computed-only, so it is unknown in the plan on create.
+// It is held as types.Object because the framework cannot read an unknown value into a pointer to a struct.
+var connectionCreatedByAttrTypes = map[string]attr.Type{
+	"id":    types.Int64Type,
+	"email": types.StringType,
+}
+
+func newConnectionCreatedByModel(createdBy *client.ConnectionCreatedBy) types.Object {
+	if createdBy == nil {
+		return types.ObjectNull(connectionCreatedByAttrTypes)
+	}
+
+	return types.ObjectValueMust(connectionCreatedByAttrTypes, map[string]attr.Value{
+		"id":    types.Int64Value(createdBy.ID),
+		"email": types.StringValue(createdBy.Email),
+	})
+}
+
 func (m *connectionResourceModel) ToCreateConnectionInput() *client.CreateConnectionInput {
 	input := &client.CreateConnectionInput{
 		// Common Fields
@@ -179,12 +200,12 @@ func (m *connectionResourceModel) ToCreateConnectionInput() *client.CreateConnec
 		Driver: model.NewNullableString(m.Driver),
 
 		// Kintone
-		Domain:            m.Domain.ValueStringPointer(),
-		LoginMethod:       m.LoginMethod.ValueStringPointer(),
-		Token:             m.Token.ValueStringPointer(),
-		Username:          model.NewNullableString(m.Username),
-		BasicAuthUsername: model.NewNullableString(m.BasicAuthUsername),
-		BasicAuthPassword: model.NewNullableString(m.BasicAuthPassword),
+		Domain:                    m.Domain.ValueStringPointer(),
+		LoginMethod:               m.LoginMethod.ValueStringPointer(),
+		Token:                     m.Token.ValueStringPointer(),
+		Username:                  model.NewNullableString(m.Username),
+		BasicAuthUsername:         model.NewNullableString(m.BasicAuthUsername),
+		BasicAuthPassword:         model.NewNullableString(m.BasicAuthPassword),
 		ClientCertificateEnabled:  m.ClientCertificateEnabled.ValueBoolPointer(),
 		ClientCertificate:         model.NewNullableString(m.ClientCertificate),
 		ClientCertificatePassword: model.NewNullableString(m.ClientCertificatePassword),
@@ -333,12 +354,12 @@ func (m *connectionResourceModel) ToUpdateConnectionInput() *client.UpdateConnec
 		Driver: model.NewNullableString(m.Driver),
 
 		// Kintone
-		Domain:            m.Domain.ValueStringPointer(),
-		LoginMethod:       m.LoginMethod.ValueStringPointer(),
-		Token:             m.Token.ValueStringPointer(),
-		Username:          model.NewNullableString(m.Username),
-		BasicAuthUsername: model.NewNullableString(m.BasicAuthUsername),
-		BasicAuthPassword: model.NewNullableString(m.BasicAuthPassword),
+		Domain:                    m.Domain.ValueStringPointer(),
+		LoginMethod:               m.LoginMethod.ValueStringPointer(),
+		Token:                     m.Token.ValueStringPointer(),
+		Username:                  model.NewNullableString(m.Username),
+		BasicAuthUsername:         model.NewNullableString(m.BasicAuthUsername),
+		BasicAuthPassword:         model.NewNullableString(m.BasicAuthPassword),
 		ClientCertificateEnabled:  m.ClientCertificateEnabled.ValueBoolPointer(),
 		ClientCertificate:         model.NewNullableString(m.ClientCertificate),
 		ClientCertificatePassword: model.NewNullableString(m.ClientCertificatePassword),
@@ -575,6 +596,31 @@ func (r *connectionResource) Schema(
 				Optional:            true,
 				Validators: []validator.Int64{
 					int64validator.AtLeast(1),
+				},
+			},
+
+			"created_at": schema.StringAttribute{
+				MarkdownDescription: "The time the connection was created, as an ISO 8601 string in JST (UTC+9).",
+				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"created_by": schema.SingleNestedAttribute{
+				MarkdownDescription: "The user who created the connection.",
+				Computed:            true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
+				Attributes: map[string]schema.Attribute{
+					"id": schema.Int64Attribute{
+						MarkdownDescription: "The ID of the user.",
+						Computed:            true,
+					},
+					"email": schema.StringAttribute{
+						MarkdownDescription: "The email address of the user.",
+						Computed:            true,
+					},
 				},
 			},
 
@@ -1261,6 +1307,8 @@ func (r *connectionResource) Create(
 		Name:            types.StringPointerValue(conn.Name),
 		Description:     types.StringPointerValue(conn.Description),
 		ResourceGroupID: types.Int64PointerValue(conn.ResourceGroupID),
+		CreatedAt:       types.StringPointerValue(conn.CreatedAt),
+		CreatedBy:       newConnectionCreatedByModel(conn.CreatedBy),
 
 		// BigQuery Fields
 		ProjectID:                        types.StringPointerValue(conn.ProjectID),
@@ -1416,6 +1464,8 @@ func (r *connectionResource) Update(
 		Name:            types.StringPointerValue(connection.Name),
 		Description:     types.StringPointerValue(connection.Description),
 		ResourceGroupID: types.Int64PointerValue(connection.ResourceGroupID),
+		CreatedAt:       types.StringPointerValue(connection.CreatedAt),
+		CreatedBy:       newConnectionCreatedByModel(connection.CreatedBy),
 
 		// BigQuery Fields
 		ProjectID:                        types.StringPointerValue(connection.ProjectID),
@@ -1548,6 +1598,8 @@ func (r *connectionResource) Read(
 		Name:            types.StringPointerValue(conn.Name),
 		Description:     types.StringPointerValue(conn.Description),
 		ResourceGroupID: types.Int64PointerValue(conn.ResourceGroupID),
+		CreatedAt:       types.StringPointerValue(conn.CreatedAt),
+		CreatedBy:       newConnectionCreatedByModel(conn.CreatedBy),
 
 		// BigQuery Fields
 		ProjectID:                        types.StringPointerValue(conn.ProjectID),

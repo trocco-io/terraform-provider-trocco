@@ -472,6 +472,8 @@ resource "trocco_connection" "custom_connector_oauth2" {
 
 - `authorized` (Boolean) Custom Connector: Whether the OAuth2 credentials have been verified through the authorization flow (read-only). A connection created through the API is always `false`, regardless of `grant_type`, since the API does not validate the credentials; completing the authorization flow in the TROCCO UI is what turns it `true`. Changing `oauth2_client_id` or `oauth2_client_secret` resets it to `false`. Null when the referenced custom connector definition uses `api_key` authentication (the concept does not apply).
 - `client_certificate_enabled` (Boolean) Kintone: Whether a client certificate is registered (read-only). Derived from `client_certificate`; a diff means it was changed outside Terraform.
+- `created_at` (String) The time the connection was created, as an ISO 8601 string in JST (UTC+9).
+- `created_by` (Attributes) The user who created the connection. (see [below for nested schema](#nestedatt--created_by))
 - `has_client_secret` (Boolean) Marketo: Whether a client secret is set (read-only).
 - `has_wallet_file` (Boolean) Oracle: Whether a wallet file is set (read-only).
 - `id` (Number) The ID of the connection.
@@ -516,6 +518,15 @@ Optional:
 - `cert` (String, Sensitive) MySQL, PostgreSQL: Certificate (CRT file)
 - `key` (String, Sensitive) MySQL, PostgreSQL: Key (KEY file)
 - `ssl_mode` (String) PostgreSQL: SSL connection mode.
+
+
+<a id="nestedatt--created_by"></a>
+### Nested Schema for `created_by`
+
+Read-Only:
+
+- `email` (String) The email address of the user.
+- `id` (Number) The ID of the user.
 
 
 

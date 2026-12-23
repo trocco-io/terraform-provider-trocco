@@ -87,6 +87,15 @@ type Connection struct {
 	CustomConnectorID *int64    `json:"custom_connector_id,omitempty"`
 	Scopes            *[]string `json:"scopes,omitempty"`
 	Authorized        *bool     `json:"authorized,omitempty"`
+	// common (read-only)
+	CreatedAt *string              `json:"created_at"`
+	CreatedBy *ConnectionCreatedBy `json:"created_by"`
+}
+
+// ConnectionCreatedBy is the user who created a connection.
+type ConnectionCreatedBy struct {
+	ID    int64  `json:"id"`
+	Email string `json:"email"`
 }
 
 type GetConnectionsInput struct {
