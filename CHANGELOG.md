@@ -1,3 +1,14 @@
+## 0.39.0
+
+FEATURES:
+- `trocco_job_definition` resource:
+  - Added `source_time_zone` to `postgresql_input_option` and `sqlserver_input_option`. It sets the time zone (IANA format, e.g. `Asia/Tokyo`) used to interpret date-time columns without time zone information (PostgreSQL `timestamp`, SQL Server `datetime` and `datetime2`). It is not applied to `date` or `time` columns.
+
+DEPRECATIONS:
+- `trocco_job_definition` resource:
+  - Deprecated `default_time_zone` in `postgresql_input_option` and `sqlserver_input_option`. It never had an effect on transfers. Use `source_time_zone` instead. Existing configurations that set it continue to work and show a deprecation warning. The provider no longer sends it to the API.
+  - `default_time_zone` no longer defaults to `UTC`. For job definitions that do not set it, the first plan after upgrading shows a one-time in-place update of `default_time_zone` from `"UTC"` to `null`. This has no effect on transfers, and the difference is gone after one apply.
+
 ## 0.38.0
 
 BREAKING CHANGES:
